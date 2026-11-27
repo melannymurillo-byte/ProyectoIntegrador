@@ -1,0 +1,229 @@
+﻿"Paquete","Archivo","Capa","Unidad_Asociada","Descripcion","Codigo_Fuente"
+"modelo","Producto.java","Modelo","Unidad I - POO (Abstraccion y Herencia)","Clase abstracta base que define los atributos y comportamiento comun de los productos de la cafeteria.","package modelo;
+
+public abstract class Producto {
+    protected String nombre;
+    protected double precio;
+
+    public Producto(String nombre, double precio) {
+        this.nombre = nombre;
+        this.precio = precio;
+    }
+
+    public String getNombre() {
+        return nombre;
+    }
+
+    public double getPrecio() {
+        return precio;
+    }
+
+    // Metodo abstracto para aplicar polimorfismo en las subclases
+    public abstract String obtenerDescripcion();
+}"
+"modelo","Bebida.java","Modelo","Unidad I - POO (Herencia y Polimorfismo)","Subclase de Producto que representa bebidas con atributo de tamano y sobreescritura de obtenerDescripcion().","package modelo;
+
+public class Bebida extends Producto {
+    private String tamano;
+
+    public Bebida(String nombre, double precio, String tamano) {
+        super(nombre, precio);
+        this.tamano = tamano;
+    }
+
+    @Override
+    public String obtenerDescripcion() {
+        return ""Bebida: "" + nombre + "" ("" + tamano + "") - $"" + precio;
+    }
+}"
+"modelo","Comida.java","Modelo","Unidad I - POO (Herencia y Polimorfismo)","Subclase de Producto que representa alimentos con indicador de temperatura y sobreescritura de obtenerDescripcion().","package modelo;
+
+public class Comida extends Producto {
+    private boolean esCaliente;
+
+    public Comida(String nombre, double precio, boolean esCaliente) {
+        super(nombre, precio);
+        this.esCaliente = esCaliente;
+    }
+
+    @Override
+    public String obtenerDescripcion() {
+        String tipo = esCaliente ? ""Caliente"" : ""Fria"";
+        return ""Comida: "" + nombre + "" ["" + tipo + ""] - $"" + precio;
+    }
+}"
+"modelo","ReglaDescuento.java","Modelo","Unidad I (SOLID - OCP) y Unidad II (Interfaz Funcional)","Interfaz funcional que define el contrato para aplicar descuentos mediante expresiones lambda.","package modelo;
+
+@FunctionalInterface
+public interface ReglaDescuento {
+    /**
+     * Aplica una regla de descuento al monto total del pedido.
+     * Cumple con el Principio Abierto/Cerrado (OCP): permite crear nuevas
+     * reglas mediante expresiones lambda sin modificar las clases existentes.
+     */
+    double aplicarDescuento(double montoTotal);
+}"
+"modelo","GestorDescuentos.java","Modelo","Unidad I (Bajo Acoplamiento) y Unidad II (Programacion Funcional)","Clase gestora que recibe una ReglaDescuento y calcula el monto final desacoplado de la vista.","package modelo;
+
+public class GestorDescuentos {
+    private ReglaDescuento regla;
+
+    public GestorDescuentos(ReglaDescuento regla) {
+        this.regla = regla;
+    }
+
+    public void setRegla(ReglaDescuento regla) {
+        this.regla = regla;
+    }
+
+    public double calcularTotalConDescuento(double montoTotal) {
+        return regla.aplicarDescuento(montoTotal);
+    }
+}"
+"persistencia","ConexionBD.java","Persistencia","Unidad III - JDBC, SQLite y Excepciones","Gestiona la conexion a SQLite usando try-with-resources y captura SQLException.","package persistencia;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+
+public class ConexionBD {
+    // Crea automaticamente el archivo cafeteria.db en la raiz del proyecto
+    private static final String URL = ""jdbc:sqlite:cafeteria.db"";
+
+    public static String probarConexion() {
+        StringBuilder mensaje = new StringBuilder();
+
+        // Uso de try-with-resources para garantizar el cierre automatico de recursos
+        try (Connection conn = DriverManager.getConnection(URL);
+             Statement stmt = conn.createStatement()) {
+
+            // Simulacion de creacion de tabla y consulta simple
+            stmt.execute(""CREATE TABLE IF NOT EXISTS pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, monto REAL)"");
+
+            try (ResultSet rs = stmt.executeQuery(""SELECT COUNT(*) AS total FROM pedidos"")) {
+                if (rs.next()) {
+                    mensaje.append(""[BD OK] Conexion exitosa a SQLite.\n"");
+                    mensaje.append(""Registros actuales en tabla 'pedidos': "").append(rs.getInt(""total"")).append(""\n"");
+                }
+            }
+
+        } catch (SQLException e) {
+            mensaje.append(""[BD ERROR] No se pudo conectar a la base de datos.\n"");
+            mensaje.append(""Detalle: "").append(e.getMessage()).append(""\n"");
+        }
+
+        return mensaje.toString();
+    }
+}"
+"vista","VentanaCafeteria.java","Vista","Unidad III - GUI Swing y Manejo de Eventos","Interfaz grafica con JFrame, JPanel, JTextField, JButton, JTextArea y ActionListener.","package vista;
+
+import modelo.GestorDescuentos;
+import persistencia.ConexionBD;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+
+public class VentanaCafeteria extends JFrame {
+    private JTextField txtMonto;
+    private JButton btnCalcular;
+    private JTextArea txtResultado;
+    private GestorDescuentos gestor;
+
+    public VentanaCafeteria(GestorDescuentos gestor) {
+        this.gestor = gestor;
+        inicializarComponentes();
+        verificarConexionInicial();
+    }
+
+    private void inicializarComponentes() {
+        setTitle(""Gestion de Descuentos - Cafeteria"");
+        setSize(450, 320);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        // Contenedor intermedio principal
+        JPanel panelPrincipal = new JPanel(new BorderLayout(10, 10));
+        panelPrincipal.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        // Panel superior para entrada de datos
+        JPanel panelSuperior = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+        JLabel lblMonto = new JLabel(""Monto total del pedido ($):"");
+        txtMonto = new JTextField(10);
+        btnCalcular = new JButton(""Calcular Descuento"");
+
+        panelSuperior.add(lblMonto);
+        panelSuperior.add(txtMonto);
+        panelSuperior.add(btnCalcular);
+
+        // Area de texto central con scroll
+        txtResultado = new JTextArea();
+        txtResultado.setEditable(false);
+        txtResultado.setFont(new Font(""Monospaced"", Font.PLAIN, 13));
+        JScrollPane scroll = new JScrollPane(txtResultado);
+
+        // Evento del boton (ActionListener)
+        btnCalcular.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                procesarDescuento();
+            }
+        });
+
+        panelPrincipal.add(panelSuperior, BorderLayout.NORTH);
+        panelPrincipal.add(scroll, BorderLayout.CENTER);
+
+        add(panelPrincipal);
+    }
+
+    private void verificarConexionInicial() {
+        String estadoBD = ConexionBD.probarConexion();
+        txtResultado.append(estadoBD);
+        txtResultado.append(""--------------------------------------------------\n"");
+    }
+
+    private void procesarDescuento() {
+        try {
+            double monto = Double.parseDouble(txtMonto.getText().trim());
+            if (monto < 0) {
+                txtResultado.append(""Error: El monto no puede ser negativo.\n"");
+                return;
+            }
+
+            // Aplica la logica lambda inyectada en el gestor
+            double totalFinal = gestor.calcularTotalConDescuento(monto);
+            double ahorro = monto - totalFinal;
+
+            txtResultado.append(String.format(""Monto original: $%.2f\n"", monto));
+            txtResultado.append(String.format(""Descuento aplicado: $%.2f\n"", ahorro));
+            txtResultado.append(String.format(""Total a pagar: $%.2f\n"", totalFinal));
+            txtResultado.append(""--------------------------------------------------\n"");
+
+        } catch (NumberFormatException ex) {
+            txtResultado.append(""Error: Ingrese un valor numerico valido.\n"");
+        }
+    }
+}"
+"(default)","Main.java","Principal","Integracion (Unidades I, II y III)","Punto de entrada que define la expresion lambda de descuento e inicia la ventana Swing.","import modelo.GestorDescuentos;
+import modelo.ReglaDescuento;
+import vista.VentanaCafeteria;
+
+import javax.swing.SwingUtilities;
+
+public class Main {
+    public static void main(String[] args) {
+        // Expresion Lambda (Unidad II): Si el total es > $10 aplica 15% de descuento; si no, 0%
+        ReglaDescuento reglaCafeteria = monto -> (monto > 10.0) ? monto * 0.85 : monto;
+
+        GestorDescuentos gestor = new GestorDescuentos(reglaCafeteria);
+
+        // Lanzar la interfaz grafica en el hilo de despacho de eventos de Swing
+        SwingUtilities.invokeLater(() -> {
+            VentanaCafeteria ventana = new VentanaCafeteria(gestor);
+            ventana.setVisible(true);
+        });
+    }
+}"
